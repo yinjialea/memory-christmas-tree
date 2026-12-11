@@ -4,10 +4,11 @@
 
 ## 下载与开始
 
-当前源码版本：**v0.9.0 诊断版**。看图手势独立处理：翻页优先、短时识别容错、持续张手才接管缩放；保留单手V读信和前台摄像头诊断。下方体验包入口仍为已发布v0.7.0，不含本次修复；本次仅更新源码，未发布新版Release。
+当前版本：**v0.9.0 翻页修复体验版**，源码与下方体验包对应。看图时翻页优先、短时识别容错，持续张手才接管缩放；单手V读信。保留前台摄像头诊断，可手动收起。
 
-- [直接下载 v0.7.0 电脑体验包](https://github.com/yinjialea/memory-christmas-tree/releases/download/v0.7.0/memory-christmas-tree-v0.7.0.zip)
-- [最新体验包与版本说明](https://github.com/yinjialea/memory-christmas-tree/releases/latest)：选择 Assets 中的 `memory-christmas-tree-v0.7.0.zip`，不要把 GitHub 自动提供的 Source code 当成电脑体验包。
+- [直接下载 v0.9.0 体验包](https://github.com/yinjialea/memory-christmas-tree/releases/download/v0.9.0/memory-christmas-tree-v0.9.0.zip)
+- [只下载空白制作器 HTML](https://github.com/yinjialea/memory-christmas-tree/releases/download/v0.9.0/memory-christmas-tree-v0.9.0.html)：下载后用浏览器打开，不是在 GitHub 或微信里预览。
+- [最新体验包与版本说明](https://github.com/yinjialea/memory-christmas-tree/releases/latest)：选择 Assets 中的 `memory-christmas-tree-v0.9.0.zip`，不要把 GitHub 自动提供的 Source code 当成电脑体验包。
 - [全部版本](https://github.com/yinjialea/memory-christmas-tree/releases)
 - [四种使用方式](四种使用方式.md) · [手势详细说明](手势操作说明.md)
 
@@ -15,11 +16,18 @@
 
 做礼物：放照片、写信、可选加音乐 → 点「导出送给 TA」→ 只把新导出的 HTML 发给朋友。朋友用电脑浏览器打开，不用重新导入照片；音乐需点击播放。
 
-**微信可以传文件，不代表手机微信预览器能直接运行 HTML。** 当前交付目标为电脑浏览器；手机链接分享版尚未部署。
+**手机先下载 HTML，再选择手机浏览器打开，不要直接在微信里预览。** 作者已验证自己的手机浏览器可以打开礼物；不同手机、浏览器对本地文件与摄像头支持不同，不保证全部兼容。电脑推荐 Chrome / Edge；公网链接分享版尚未部署。
 
-v0.8手形说明：**只伸食指＝照片；食指与中指分开成V＝信件**。旧版比心示意图不适用于v0.8。
+当前手形：**只伸食指＝照片；食指与中指分开成V＝信件**。旧版比心示意图不适用于v0.9。
 
-## 四种用法（v0.7）
+## 目前的已知限制
+
+- **摄像头可能开启很慢或失败，尚未修复。** 引擎/WASM来自 jsDelivr，模型来自 Google Storage；当前是先下载并初始化，再申请摄像头。网络不通时可能迟迟不弹授权框，暂无分阶段进度、超时或备用源。
+- 仅照片、信件和基础场景设计为离线可用，手势不是离线功能。不想开摄像头可以用鼠标、键盘或触屏。
+- 摄像头诊断窗默认展开，可点「收起」。手势识别仍会受光照、遮挡和设备影响，不承诺零误识别。
+- 制作页面没有自动保存，刷新前请导出。已导出的旧礼物不会自动升级；要用新手势需在新版重新制作/导出。
+
+## 四种用法
 
 1. 程序员：GitHub拉源码，`npm run build`、`npm start`；不需要 npm install。
 2. 不会GitHub：拿到电脑体验ZIP，解压后用Chrome/Edge打开「打开我-拾光树.html」，不用安装开发环境。
@@ -48,7 +56,7 @@ v0.5.2：单手拇指与食指交叉比心、其余三指收起，不要求两�
 
 打开 `dist/index.html`（电脑 Chrome / Edge）。制作页面的数据目前仅留在当前打开页面，刷新会丢失；离开前导出作品。接收方打开导出的 HTML，不需要 Python、Node 或启动脚本。请先在目标电脑实际验证浏览器行为，手势联网依赖不等于完全离线手势。
 
-微信可用于传文件，但本项目没有承诺手机微信文件预览器能运行 HTML。手机浏览器触屏布局已提供，手机微信/真机尚需验收。后续 HTTPS 链接作品是另一条交付路线，本轮未部署，未占用既有小程序服务器。
+微信可用于传文件，不用于直接预览运行。手机请先保存 HTML 再用浏览器打开；作者的设备已验证，但其他真机与浏览器仍需分别检查。后续 HTTPS 链接作品是另一条交付路线，尚未部署，未占用既有小程序服务器。
 
 ## 开发
 
