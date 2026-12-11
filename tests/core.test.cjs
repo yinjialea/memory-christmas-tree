@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const C=require('../src/core.js');let pass=0;
+function test(name,fn){fn();console.log('PASS '+name);pass++;}
+const gift={kind:'memory-tree',version:1,to:'你',photos:['data:image/jpeg;base64,YQ==']};
+test('gift validation',()=>assert.equal(C.validateGift(gift).photos.length,1));
+test('HTML/script injection stays data',()=>assert.ok(!C.safeJSON({to:'</script><script>alert(1)</script>'}).includes('<')));
+test('reject remote or executable photo input',()=>assert.throws(()=>C.validateGift({...gift,photos:['https://example.com/private.jpg']})));
+test('photo count cap',()=>assert.throws(()=>C.validateGift({...gift,photos:Array(13).fill(gift.photos[0])})));
+test('both carousel directions wrap',()=>{assert.equal(C.nextIndex(0,-1,6),5);assert.equal(C.nextIndex(5,1,6),0);});
+test('neutral return never flips backwards',()=>{const s={},a=[];for(const [start,deg]of [[0,90],[240,50],[480,90],[720,130],[960,90]])for(let t=start;t<=start+200;t+=40){const n=C.turn(s,deg,t);if(n)a.push(n);}assert.deepEqual(a,[1,-1]);});
+const html=fs.readFileSync(path.join(__dirname,'../dist/index.html'),'utf8');
+test('decorative English removed from maker and exported template',()=>{for(const phrase of ['MEMORY TREE','A LITTLE LIGHT, A LITTLE MEMORY','MAKE IT PERSONAL','MADE OF LITTLE MOMENTS','A LETTER FOR YOU','MAKE YOUR OWN MEMORY']){assert.ok(!html.includes(phrase),phrase);assert.ok(!fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8').includes(phrase),phrase);}});
+test('inline scripts parse',()=>{for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);});
+const base64=html.match(/window\.__EXPORT_BASE__="([^"]+)"/)[1],shell=Buffer.from(base64,'base64').toString();
+const payload=h=>JSON.parse(h.match(/id="giftData" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+test('share export has complete clean template',()=>{assert.ok(shell.includes('__GIFT_DATA__'));assert.ok(shell.includes('__EXPORT_BASE__'));assert.ok(shell.includes('function paint('));assert.ok(!shell.includes('document.documentElement.outerHTML'));assert.equal(payload(C.renderDocument(shell,base64,gift)).to,'你');});
+const privateGift={...gift,to:'PRIVATE_RECEIVER_SENTINEL',message:'PRIVATE_LETTER_SENTINEL',music:'data:audio/wav;base64,cHJpdmF0ZW11c2lj'};
+const receiver=C.renderDocument(shell,base64,privateGift);
+test('friend gift embeds photos, music and letter',()=>{const d=payload(receiver);assert.equal(d.music,privateGift.music);assert.equal(d.message,privateGift.message);assert.equal(d.photos.length,1);});
+const receiverBase=receiver.match(/window\.__EXPORT_BASE__="([^"]+)"/)[1];
+const blank=C.renderDocument(Buffer.from(receiverBase,'base64').toString(),receiverBase,null);
+test('original from received gift has absolutely no private payload',()=>{assert.equal(payload(blank),null);for(const s of ['PRIVATE_RECEIVER_SENTINEL','PRIVATE_LETTER_SENTINEL',privateGift.music,gift.photos[0]])assert.ok(!blank.includes(s),s);assert.equal(receiverBase,base64);});
+test('original can make another gift without inheriting first gift',()=>{const b=blank.match(/window\.__EXPORT_BASE__="([^"]+)"/)[1];const second=C.renderDocument(Buffer.from(b,'base64').toString(),b,{...gift,to:'SECOND_PERSON'});assert.equal(payload(second).to,'SECOND_PERSON');assert.ok(!second.includes('PRIVATE_RECEIVER_SENTINEL'));assert.equal(Buffer.byteLength(blank),Buffer.byteLength(html));});
+test('malicious message stays inert across full gift roundtrip',()=>{const injected=C.renderDocument(shell,base64,{...gift,message:'</script><script>evil()</script>'});assert.equal(payload(injected).message,'</script><script>evil()</script>');for(const m of injected.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);});
+test('recipient original entry points are present',()=>{for(const s of ['获取空白原版','下载空白原版 HTML','https://github.com/yinjialea/memory-christmas-tree','小尹同学聊AI'])assert.ok(receiver.includes(s));});
+console.log(`${pass} checks passed`);

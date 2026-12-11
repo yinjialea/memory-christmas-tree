@@ -1,0 +1,10 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const C=require('../src/core.js');
+const html=fs.readFileSync(process.argv[2],'utf8');
+const raw=JSON.parse(html.match(/id="giftData" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const d=C.validateGift(raw);
+assert.equal(d.to,'测试收件人');assert.equal(d.from,'小尹');assert.equal(d.photos.length,2);
+assert.ok(html.includes('window.__EXPORT_BASE__='));
+assert.ok(!html.includes('aitopia'));
+for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
+console.log(JSON.stringify({receiver:d.to,photos:d.photos.length,size:Buffer.byteLength(html),cleanTemplate:true,syntax:'passed'}));

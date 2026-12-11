@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),C=require('../src/core.js'),fs=require('node:fs'),vm=require('node:vm');
+let count=0;function test(name,fn){fn();count++;console.log('PASS '+name);}
+test('particle density increases for desktop and mobile',()=>{assert.equal(C.particleCount(1440),4800);assert.equal(C.particleCount(390),3400);});
+test('moving closer enlarges and moving away shrinks',()=>{const s={};assert.equal(C.depthZoom(s,.15,0,1),1);let near=1;for(let t=40;t<400;t+=40)near=C.depthZoom(s,.22,t,1);assert.ok(near>1.5);let far=1;for(let t=400;t<800;t+=40)far=C.depthZoom(s,.1,t,1);assert.ok(far<.8);});
+test('zoom is clamped, ignores invalid spans and reanchors after lost hand',()=>{const s={};C.depthZoom(s,.1,0,1);let n=1;for(let t=40;t<800;t+=40)n=C.depthZoom(s,1,t,1);assert.equal(n,2.1);assert.equal(C.depthZoom(s,NaN,900,1.4),1.4);assert.equal(C.depthZoom(s,.3,2000,1.6),1.6);});
+test('palm span ignores translation and grows with hand scale',()=>{const a=Array.from({length:21},()=>({x:.5,y:.6}));a[0]={x:.5,y:.8};a[9]={x:.5,y:.6};a[5]={x:.4,y:.65};a[17]={x:.6,y:.65};const b=a.map(p=>({x:p.x+.1,y:p.y-.1})),d=a.map(p=>({x:.5+(p.x-.5)*1.5,y:.6+(p.y-.6)*1.5}));assert.ok(Math.abs(C.palmSpan(a)-C.palmSpan(b))<1e-9);assert.ok(Math.abs(C.palmSpan(d)/C.palmSpan(a)-1.5)<1e-9);});
+const src=fs.readFileSync(require('node:path').join(__dirname,'../src/app.js'),'utf8');
+const process=src.slice(src.indexOf('  function processHands('),src.indexOf('  function trackFrame('));
+function controller(focused){const status={textContent:''},camera={videoWidth:640,videoHeight:480};const context=vm.createContext({C,focused,heartState:{},gestureName:'',gestureSince:0,gestureActed:false,sceneZoom:1,photoZoom:1,sceneZoomTarget:1,photoZoomTarget:1,zoomTrack:{},classifyHands:()=> 'palm',$:id=>id==='camera'?camera:id==='letterModal'?{hidden:true}:status,mode:()=>{},closePhoto:()=>{throw Error('must not close photo for zoom');}});vm.runInContext(process,context);return context;}
+function makePalm(scale){const a=Array.from({length:21},()=>({x:.5,y:.5}));a[0]={x:.5,y:.5+.2*scale};a[9]={x:.5,y:.5};a[5]={x:.5-.1*scale,y:.5+.05*scale};a[17]={x:.5+.1*scale,y:.5+.05*scale};return a;}
+test('actual gesture handler drives scene zoom every frame',()=>{const c=controller(-1);c.processHands([makePalm(1)],0);for(let t=40;t<=400;t+=40)c.processHands([makePalm(1.5)],t);assert.ok(c.sceneZoomTarget>1.5);});
+test('actual handler zooms focused photo without closing it',()=>{const c=controller(0);c.processHands([makePalm(1)],0);for(let t=40;t<=400;t+=40)c.processHands([makePalm(.7)],t);assert.ok(c.photoZoomTarget<.8);assert.equal(c.focused,0);});
+console.log(count+' zoom checks passed');

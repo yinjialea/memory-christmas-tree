@@ -1,0 +1,11 @@
+node_modules/
+.cache/
+tests/output/
+*.log
+*.zip
+dist/*
+!dist/index.html
+交付/
+发布准备/
+验收记录-*.md
+tests/hand-samples.cjs
