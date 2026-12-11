@@ -131,41 +131,73 @@
   function haltCamera(){tracking=false;cancelAnimationFrame(cameraFrame);cameraFrame=0;zoomTrack={};turn={};gestureName='';gestureActed=false;heartState={locked:!$('letterModal').hidden,until:performance.now()+1800};if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').srcObject=null;$('cameraPanel').hidden=true;$('gestureButton').textContent='手势';if(tracker){tracker.close();tracker=null;}}
   function classifyHands(hands){const v=$('camera');return C.classifyHands(hands,v.videoWidth/v.videoHeight||4/3);}
   function processHands(hands,t){
-    if($('originalModal').hidden===false){C.heartToggle(heartState,false,t);zoomTrack={};turn={};gestureName='';$('gestureStatus').textContent='先关闭原版下载窗口';return;}
-    const name=classifyHands(hands),toggle=C.heartToggle(heartState,name==='heart',t),letterOpen=!$('letterModal').hidden;
-    if(toggle){if(letterOpen)$('letterModal').hidden=true;else{closePhoto(true);letter();}zoomTrack={};turn={};gestureName='';return;}
-    if(letterOpen){zoomTrack={};turn={};gestureName='';$('gestureStatus').textContent=t<(heartState.until||0)?'读信中 · 稍等，再比心关闭':'松开后，再单手比心关闭';return;}
-    if(!hands.length){zoomTrack={};turn={};gestureName='';gestureActed=false;$('gestureStatus').textContent='请把手放进画面';return;}
-    if(name==='heart'){zoomTrack={};turn={};gestureName='';$('gestureStatus').textContent='单手比心 · 稍停读信';return;}
-    if(name!=='point')turn={};
-    if(name!==gestureName){gestureName=name;gestureSince=t;gestureActed=false;}
-    $('gestureStatus').textContent={point:'食指 · 竖直稍停看照片',palm:'张手',fist:'握拳 · 成树',two:'请只用一只手',none:'未识别 · 调整一下手势'}[name]||'手势识别中';
-    const h=hands[0],v=$('camera'),dy=h[5].y-h[8].y,dx=(h[8].x-h[5].x)*(v.videoWidth/v.videoHeight||4/3),angle=dy>0?Math.atan2(dy,dx)*180/Math.PI:NaN;
-    if(name==='point'&&focused<0&&!(Math.abs(angle-90)<20)){gestureSince=t;return;}
-    if(name==='palm'&&hands.length===1){
-      const span=C.palmSpan(h,v.videoWidth/v.videoHeight||4/3);
-      const zoom=C.depthZoom(zoomTrack,span,t,focused>=0?photoZoom:sceneZoom);
-      if(focused>=0)photoZoomTarget=zoom;else sceneZoomTarget=zoom;
-      $('gestureStatus').textContent=`张手 · 前推放大 / 后拉缩小 · ${zoom.toFixed(1)}×`;
-      if(focused<0&&t-gestureSince>=320)mode(true);
-      return;
-    }
-    zoomTrack={};
-    if(name==='point'&&focused>=0){const step=C.turn(turn,angle,t);if(step)stepPhoto(step);$('gestureStatus').textContent='预览左倾下一张 / 右倾上一张 · 回正复位';return;}
-    if(t-gestureSince<320)return;if(name==='two')return;
-    $('gestureStatus').textContent={point:'竖直稍停 · 打开照片',palm:'张手 · 散开',fist:'握拳 · 成树',none:'请伸直食指或张开手掌'}[name]||'手势识别中';if(gestureActed)return;
-    if(name==='fist'){gestureActed=true;closePhoto(true);mode(false);}else if(name==='point'&&Math.abs(angle-90)<20){gestureActed=true;openPhoto(0);turn={};}
+    try{
+      if($('originalModal').hidden===false){C.heartToggle(heartState,false,t);delete heartState.photoTrack;zoomTrack={};turn={};gestureName='';$('gestureStatus').textContent='先关闭原版下载窗口';return;}
+      const raw=classifyHands(hands),letterOpen=!$('letterModal').hidden,photoMode=focused>=0&&!letterOpen,h=hands[0],v=$('camera'),aspect=v.videoWidth/v.videoHeight||4/3;
+      let name=raw,intent=null;
+      if(photoMode){
+        const state=heartState.photoTrack||(heartState.photoTrack={});
+        intent=C.photoGesture(state,h,raw,t,aspect);name=intent.kind;
+        if(name==='point')heartState.photoPointAt=t;
+      }else delete heartState.photoTrack;
+      const letterAllowed=name==='peace'&&(focused<0||t-(heartState.photoPointAt??-Infinity)>=600);
+      if(C.heartToggle(heartState,letterAllowed,t)){
+        if(letterOpen)$('letterModal').hidden=true;else{closePhoto(true);letter();}
+        delete heartState.photoTrack;zoomTrack={};turn={};gestureName='';return;
+      }
+      if(letterOpen){zoomTrack={};turn={};gestureName='';$('gestureStatus').textContent=t<(heartState.until||0)?'读信中 · 稍等，再比V关闭':'松开后，再比V关闭信件';return;}
+      if(photoMode&&(name==='pending'||name==='none')){
+        zoomTrack={};if(name==='none')turn={};else if(!h){turn.side=0;turn.since=null;}$('gestureStatus').textContent=intent.reason;return;
+      }
+      if(!h){zoomTrack={};turn={};gestureName='';gestureActed=false;$('gestureStatus').textContent='请把手放进画面';return;}
+      if(name==='peace'){
+        zoomTrack={};gestureName='';$('gestureStatus').textContent=letterAllowed?'单手比V · 稍停读信':'先停下翻页 · 保持V读信';return;
+      }
+      const dy=h[5].y-h[8].y,dx=(h[8].x-h[5].x)*aspect,angle=dy>0?Math.atan2(dy,dx)*180/Math.PI:NaN;
+      // Photo navigation is resolved BEFORE global gesture timers and zoom.
+      if(photoMode&&name==='point'){
+        zoomTrack={};const step=C.turn(turn,angle,t);
+        if(step){stepPhoto(step);if(typeof reportGestureAction==='function')reportGestureAction(step>0?'下一张':'上一张',t);}
+        $('gestureStatus').textContent=intent.reason+' · 左倾下一张 / 右倾上一张';return;
+      }
+      if(photoMode&&name==='fist'){delete heartState.photoTrack;turn={};zoomTrack={};closePhoto(true);mode(false);$('gestureStatus').textContent='握拳确认 · 关闭照片';return;}
+      if(name!==gestureName){gestureName=name;gestureSince=t;gestureActed=false;}
+      if(name!=='point')turn={};
+      $('gestureStatus').textContent={point:'食指 · 竖直稍停看照片',palm:'张手',fist:'握拳 · 成树',two:'请只用一只手',none:'未识别 · 调整一下手势'}[name]||'手势识别中';
+      if(name==='point'&&!photoMode&&!(Math.abs(angle-90)<20)){gestureSince=t;return;}
+      if(name==='palm'){
+        const zoom=C.depthZoom(zoomTrack,C.palmSpan(h,aspect),t,photoMode?photoZoom:sceneZoom);
+        if(photoMode)photoZoomTarget=zoom;else sceneZoomTarget=zoom;
+        $('gestureStatus').textContent=`张手 · 前推放大 / 后拉缩小 · ${zoom.toFixed(1)}×`;
+        if(!photoMode&&t-gestureSince>=320)mode(true);return;
+      }
+      zoomTrack={};if(t-gestureSince<320||name==='two'||gestureActed)return;
+      if(name==='fist'){gestureActed=true;closePhoto(true);mode(false);}else if(name==='point'&&Math.abs(angle-90)<20){gestureActed=true;openPhoto(0);turn={};}
+    }finally{if(typeof showGestureDebug==='function')showGestureDebug(hands,t);}
   }
-  function trackFrame(t){if(!tracking)return;const v=$('camera');if(v.readyState>=2&&lastFrame!==v.currentTime){lastFrame=v.currentTime;try{const r=tracker.detectForVideo(v,t);processHands(r.landmarks||[],t);}catch(e){haltCamera();toast('手势运行中断，仍可用鼠标和触屏操作');return;}}queueTracking();}
+  function trackFrame(t){if(!tracking)return;const v=$('camera');if(v.readyState>=2&&lastFrame!==v.currentTime){lastFrame=v.currentTime;try{const r=tracker.detectForVideo(v,t);processHands((r.landmarks||[]).slice(0,1),t);}catch(e){haltCamera();toast('手势运行中断，仍可用鼠标和触屏操作');return;}}queueTracking();}
   function queueTracking(){cameraFrame=requestAnimationFrame(trackFrame);}
-  $('gestureButton').onclick=async()=>{if(starting)return;if(tracking){haltCamera();return;}starting=true;$('gestureButton').textContent='加载中…';try{if(!navigator.mediaDevices?.getUserMedia)throw Error('当前浏览器不支持摄像头，请用桌面Chrome/Edge打开');toast('手势增强需联网加载引擎；摄像头画面仅本地处理');const mp=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');const files=await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');tracker=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480}},audio:false});$('camera').srcObject=stream;await $('camera').play();$('cameraPanel').hidden=false;tracking=true;turn={};gestureName='';gestureActed=false;lastFrame=-1;$('gestureButton').textContent='关闭手势';queueTracking();}catch(e){haltCamera();toast('手势未开启：'+(e.message||'引擎加载失败')+'。点击操作不受影响。');}finally{starting=false;}};
+  $('gestureButton').onclick=async()=>{if(starting)return;if(tracking){haltCamera();return;}starting=true;$('gestureButton').textContent='加载中…';try{if(!navigator.mediaDevices?.getUserMedia)throw Error('当前浏览器不支持摄像头，请用桌面Chrome/Edge打开');toast('手势增强需联网加载引擎；摄像头画面仅本地处理');const mp=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');const files=await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');tracker=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:1});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480}},audio:false});$('camera').srcObject=stream;await $('camera').play();$('cameraPanel').hidden=false;tracking=true;turn={};gestureName='';gestureActed=false;lastFrame=-1;$('gestureButton').textContent='关闭手势';queueTracking();}catch(e){haltCamera();toast('手势未开启：'+(e.message||'引擎加载失败')+'。点击操作不受影响。');}finally{starting=false;}};
   addEventListener('pagehide',haltCamera);
   function compactCamera(compact){$('cameraPanel').classList.toggle('compact',compact);document.body.classList.toggle('camera-expanded',!compact);$('cameraToggle').textContent=compact?'展开':'收起';$('cameraToggle').setAttribute('aria-expanded',String(!compact));}
   const syncCameraDock=()=>document.body.classList.toggle('camera-on',!$('cameraPanel').hidden);
   new MutationObserver(syncCameraDock).observe($('cameraPanel'),{attributes:true,attributeFilter:['hidden']});syncCameraDock();
-  compactCamera(innerWidth<=900);
+  const debug=document.createElement('pre');debug.id='gestureDebug';debug.setAttribute('aria-label','实时手势识别详情');debug.textContent='等待摄像头识别';$('cameraPanel').append(debug);
+  let debugAction='尚未翻页',debugActionAt=0;
+  function reportGestureAction(action,t){debugAction=action;debugActionAt=t;}
+  function showGestureDebug(hands,t){
+    const name=classifyHands(hands),h=hands[0],v=$('camera'),aspect=v.videoWidth/v.videoHeight||4/3;
+    let angle=NaN;if(h){const dy=h[5].y-h[8].y,dx=(h[8].x-h[5].x)*aspect;if(dy>0)angle=Math.atan2(dy,dx)*180/Math.PI;}
+    const label={point:'只伸食指',palm:'张开手掌',peace:'V手势',fist:'握拳',two:'两只手',none:'未识别'}[name]||name;
+    const decision=heartState.photoTrack?.decision,effective=focused>=0&&decision?decision.kind:name;
+    let gate=effective!=='point'?(decision?.reason||'不是单食指，本帧不翻页'):focused<0?'尚未打开照片':!Number.isFinite(angle)?'角度无效':turn.ready?'已回正就绪，可以倾斜':'已翻一次：食指回到竖直附近即可复位，不用停住';
+    const flags=h?C.fingerStates(h,aspect).map((up,i)=>['食指','中指','无名指','小指'][i]+(up?'伸直':'收起')).join(' / '):'未检出手';
+    debug.textContent='原始手形：'+label+' · '+hands.length+'只手\n手指判定：'+flags+'\n预览食指角度：'+(Number.isFinite(angle)?(180-angle).toFixed(0)+'°（右为0°）':'无效/未检出')+'\n看图处理：'+(decision?.reason||'未进入看图分支')+'\n翻页状态：'+gate+'\n当前页面：'+(!$('letterModal').hidden?'信件':focused>=0?'照片 '+(focused+1):'树形场景')+'\n最近翻页：'+debugAction+(debugActionAt?'（'+((t-debugActionAt)/1000).toFixed(1)+'秒前）':'')+'\n处理提示：'+$('gestureStatus').textContent;
+  }
+  compactCamera(false);
   $('cameraToggle').onclick=()=>compactCamera(!$('cameraPanel').classList.contains('compact'));
-  addEventListener('resize',()=>{if(innerWidth<=600)compactCamera(true);});
+  // Diagnostic build: never auto-collapse the camera when resizing or opening photos.
   if(gift){document.body.classList.add('gift');$('editToggle').textContent='我也做一棵 ↗';$('editToggle').onclick=showOriginal;$('editor').remove();$('footerMark').textContent='一份专属你的冬日回忆';}else{document.body.classList.add('editing');}
+  if(!gift)$('footerMark').textContent='拾光树 · 照片专用识别诊断版';
   syncView();refreshImages();setAudio();
 })();

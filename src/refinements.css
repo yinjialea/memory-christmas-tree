@@ -17,3 +17,11 @@
 footer{align-items:center;letter-spacing:.5px;gap:16px}
 @media(max-width:900px){.intro{top:22%}}
 @media(max-width:600px){.intro{top:108px}.intro h1{margin:0 0 16px}.intro .hero-copy{font-size:13px;line-height:1.85}.editor>.privacy{margin:12px 0 18px}footer{gap:10px;font-size:9px}.letter-to{margin:0 0 16px}}
+/* Temporary diagnostic foreground camera: visible above photo/letter overlays. */
+#cameraPanel{z-index:90;top:88px;left:18px;right:auto;bottom:auto;transform:none;width:320px;max-width:calc(100vw - 28px);box-shadow:0 12px 45px #0008}
+#camera{height:240px;object-fit:contain;background:#020812}
+#gestureStatus{font-size:13px;max-height:none;padding:8px 10px}
+#gestureDebug{margin:0;padding:10px;border-top:1px solid #ffffff25;white-space:pre-wrap;font:12px/1.7 'Microsoft YaHei',sans-serif;color:#e8f4fa;max-height:220px;overflow:auto}
+#cameraPanel.compact{top:88px;left:18px;right:auto;bottom:auto;transform:none;width:150px}
+#cameraPanel.compact #gestureDebug{display:none}
+@media(max-width:600px){#cameraPanel,body.editing #cameraPanel:not(.compact){top:66px;left:12px;right:auto;bottom:auto;width:230px}#camera{height:172px}#gestureDebug{font-size:11px;max-height:185px}#cameraPanel.compact{top:66px;left:12px;width:150px}}
